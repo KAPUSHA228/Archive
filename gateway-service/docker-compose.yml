@@ -1,0 +1,18 @@
+services:
+  gateway:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-changeme-replace-in-production-256bit-secret-key!!}
+      AUTH_SERVICE_URL: http://auth-service:8081
+      STORAGE_SERVICE_URL: http://data-storage-service:8082
+      SURVEY_SERVICE_URL: http://survey-service:8083
+      ANALYTICS_SERVICE_URL: http://analytics-service:8084
+    networks:
+      - asni-network
+
+networks:
+  asni-network:
+    external: true
+    name: asni-network

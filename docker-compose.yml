@@ -1,0 +1,157 @@
+# Запуск всего стека АСНИ одной командой: docker compose up -d
+# После запуска: http://localhost:8080/api/v1/...
+#
+# Swagger каждого сервиса (для разработки):
+#   auth-service:         http://localhost:8081/swagger-ui.html
+#   data-storage-service: http://localhost:8082/swagger-ui.html
+#   survey-service:       http://localhost:8083/swagger-ui.html
+#   analytics-service:    http://localhost:8084/swagger-ui.html
+
+services:
+
+  # ─── Databases ────────────────────────────────────────────────────────────
+
+  auth-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: auth
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth -d auth_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - asni-network
+
+  auth-redis:
+    image: redis:7-alpine
+    volumes:
+      - auth-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - asni-network
+
+  storage-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: storage_db
+      POSTGRES_USER: storage
+      POSTGRES_PASSWORD: storage
+    volumes:
+      - storage-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U storage -d storage_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - asni-network
+
+  survey-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: survey_db
+      POSTGRES_USER: survey
+      POSTGRES_PASSWORD: survey
+    volumes:
+      - survey-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U survey -d survey_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - asni-network
+
+  # ─── Services ─────────────────────────────────────────────────────────────
+
+  auth-service:
+    build: ./auth-service
+    environment:
+      DB_URL: jdbc:postgresql://auth-db:5432/auth_db
+      DB_USERNAME: auth
+      DB_PASSWORD: auth
+      REDIS_HOST: auth-redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:-changeme-replace-in-production-256bit-secret-key!!}
+      ADMIN_DEFAULT_PASSWORD: ${ADMIN_DEFAULT_PASSWORD:-Admin@1234!}
+    depends_on:
+      auth-db:
+        condition: service_healthy
+      auth-redis:
+        condition: service_healthy
+    networks:
+      - asni-network
+
+  data-storage-service:
+    build: ./data-storage-service
+    environment:
+      DB_URL: jdbc:postgresql://storage-db:5432/storage_db
+      DB_USERNAME: storage
+      DB_PASSWORD: storage
+      JWT_SECRET: ${JWT_SECRET:-changeme-replace-in-production-256bit-secret-key!!}
+    depends_on:
+      storage-db:
+        condition: service_healthy
+    networks:
+      - asni-network
+
+  survey-service:
+    build: ./survey-service
+    environment:
+      DB_URL: jdbc:postgresql://survey-db:5432/survey_db
+      DB_USERNAME: survey
+      DB_PASSWORD: survey
+      JWT_SECRET: ${JWT_SECRET:-changeme-replace-in-production-256bit-secret-key!!}
+    depends_on:
+      survey-db:
+        condition: service_healthy
+    networks:
+      - asni-network
+
+  analytics-service:
+    build: ./analytics-service
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-changeme-replace-in-production-256bit-secret-key!!}
+      SURVEY_SERVICE_URL: http://survey-service:8083
+    depends_on:
+      - survey-service
+    networks:
+      - asni-network
+
+  gateway-service:
+    build: ./gateway-service
+    ports:
+      - "8080:8080"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-changeme-replace-in-production-256bit-secret-key!!}
+      AUTH_SERVICE_URL: http://auth-service:8081
+      STORAGE_SERVICE_URL: http://data-storage-service:8082
+      SURVEY_SERVICE_URL: http://survey-service:8083
+      ANALYTICS_SERVICE_URL: http://analytics-service:8084
+    depends_on:
+      - auth-service
+      - data-storage-service
+      - survey-service
+      - analytics-service
+    networks:
+      - asni-network
+
+networks:
+  asni-network:
+    driver: bridge
+
+volumes:
+  auth-db-data:
+  auth-redis-data:
+  storage-db-data:
+  survey-db-data:

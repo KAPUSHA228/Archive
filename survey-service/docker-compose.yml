@@ -1,0 +1,32 @@
+services:
+  survey-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: survey_db
+      POSTGRES_USER: survey
+      POSTGRES_PASSWORD: survey
+    ports:
+      - "5443:5432"
+    volumes:
+      - survey-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U survey -d survey_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  survey-service:
+    build: .
+    ports:
+      - "8083:8083"
+    environment:
+      DB_URL: jdbc:postgresql://survey-db:5432/survey_db
+      DB_USERNAME: survey
+      DB_PASSWORD: survey
+      JWT_SECRET: ${JWT_SECRET:-changeme-replace-in-production-256bit-secret-key!!}
+    depends_on:
+      survey-db:
+        condition: service_healthy
+
+volumes:
+  survey-db-data:

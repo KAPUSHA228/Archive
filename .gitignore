@@ -1,0 +1,43 @@
+# ===== Build и зависимости =====
+**/build/
+**/.gradle/
+**/target/
+**/node_modules/
+
+# ===== IDE (IntelliJ IDEA, VS Code) =====
+**/.idea/
+**/*.iml
+**/.vscode/
+**/.classpath
+**/.project
+**/.settings/
+
+# ===== macOS =====
+__MACOSX/
+.DS_Store
+**/.DS_Store
+
+# ===== Логи и временные файлы =====
+*.log
+*.tmp
+*.pid
+
+# ===== Архивы и сборки =====
+*.jar
+*.war
+*.zip
+*.tar.gz
+
+# ===== Файлы окружения (секреты) =====
+.env
+*.env.local
+*.env.*.local
+
+# ===== Отчёты тестов =====
+**/build/reports/
+**/test-results/
+**/coverage/
+
+# ===== Gradle Wrapper (оставляем только jar и properties) =====
+# !gradle-wrapper.jar
+# !gradle-wrapper.properties
